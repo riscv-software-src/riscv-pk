@@ -478,20 +478,31 @@ uintptr_t do_mprotect(uintptr_t addr, size_t length, int prot)
         break;
       }
   
+      // All mappings are MAP_PRIVATE copies, so, as on Linux, any protection
+      // may be set, including more than the page had before. Write-only
+      // pages are shadow-stack pages (W without R, see --zicfiss): those
+      // still cannot be changed, as before.
       if (!(*pte & PTE_V)) {
         vmr_t* v = (vmr_t*)*pte;
-        if((v->prot ^ prot) & ~v->prot){
-          //TODO:look at file to find perms
-          res = -EACCES;
-          break;
+        if (v->prot != prot) {
+          if (v->prot == PROT_WRITE) {
+            res = -EACCES;
+            break;
+          }
+          // The other untouched pages of the same mmap share v, so give this
+          // page a region of its own instead of changing theirs.
+          size_t skip = a - v->addr;
+          vmr_t* nv = __vmr_alloc(a, v->length - skip, v->file,
+                                  v->offset + skip, 1, prot);
+          if (!nv) {
+            res = -ENOMEM;
+            break;
+          }
+          __vmr_decref(v, 1);
+          *pte = (pte_t)nv;
         }
-        v->prot = prot;
       } else {
-        if (!(*pte & PTE_U) ||
-            ((prot & PROT_READ) && !(*pte & PTE_R)) ||
-            ((prot & PROT_WRITE) && !(*pte & PTE_W)) ||
-            ((prot & PROT_EXEC) && !(*pte & PTE_X))) {
-          //TODO:look at file to find perms
+        if (!(*pte & PTE_U) || (*pte & (PTE_R | PTE_W)) == PTE_W) {
           res = -EACCES;
           break;
         }

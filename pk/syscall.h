@@ -23,6 +23,8 @@
 #define SYS_fstat 80
 #define SYS_fstatat 79
 #define SYS_faccessat 48
+#define SYS_fchmod 52
+#define SYS_fchmodat 53
 #define SYS_pread 67
 #define SYS_pwrite 68
 #define SYS_uname 160

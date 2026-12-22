@@ -359,6 +359,35 @@ long sys_access(const char *name, int mode)
   return sys_faccessat(AT_FDCWD, name, mode);
 }
 
+int sys_fchmod(int fd, int mode)
+{
+  int r = -EBADF;
+  file_t* f = file_get(fd);
+
+  if (f)
+  {
+    r = frontend_syscall(SYS_fchmod, f->kfd, mode, 0, 0, 0, 0, 0);
+    file_decref(f);
+  }
+
+  return r;
+}
+
+long sys_fchmodat(int dirfd, const char *name, int mode)
+{
+  int kfd = at_kfd(dirfd);
+  if (kfd != -1) {
+    char kname[MAX_BUF];
+    if (!strcpy_from_user(kname, name, MAX_BUF))
+      return -ENAMETOOLONG;
+
+    size_t name_size = strlen(kname)+1;
+
+    return frontend_syscall(SYS_fchmodat, kfd, kva2pa(kname), name_size, mode, 0, 0, 0);
+  }
+  return -EBADF;
+}
+
 long sys_linkat(int old_dirfd, const char* old_name, int new_dirfd, const char* new_name, int flags)
 {
   int old_kfd = at_kfd(old_dirfd);
@@ -780,6 +809,8 @@ long do_syscall(long a0, long a1, long a2, long a3, long a4, long a5, unsigned l
     [SYS_times] = sys_times,
     [SYS_writev] = sys_writev,
     [SYS_faccessat] = sys_faccessat,
+    [SYS_fchmod] = sys_fchmod,
+    [SYS_fchmodat] = sys_fchmodat,
     [SYS_fcntl] = sys_fcntl,
     [SYS_ftruncate] = sys_ftruncate,
     [SYS_getdents] = sys_getdents,

@@ -8,6 +8,7 @@
 #include "frontend.h"
 #include "bits.h"
 #include "usermem.h"
+#include "syscall.h"
 #include "flush_icache.h"
 #include <stdbool.h>
 
@@ -151,6 +152,11 @@ static void run_loaded_program(size_t argc, char** argv, uintptr_t kstack_top)
 
   // align stack
   stack_top &= -sizeof(void*);
+
+  // libc may overwrite the 16 bytes pointed to by AT_RANDOM.
+  const size_t random_size = 16;
+  stack_top -= random_size;
+  sys_getrandom((void*)stack_top, random_size, 0);
 
   struct {
     long key;

@@ -3,6 +3,8 @@
 #ifndef _PK_SYSCALL_H
 #define _PK_SYSCALL_H
 
+#include <sys/types.h>
+
 #define SYS_exit 93
 #define SYS_exit_group 94
 #define SYS_getpid 172
@@ -82,6 +84,7 @@
 #undef AT_FDCWD
 #define AT_FDCWD -100
 
+ssize_t sys_getrandom(void* buf, size_t buflen, unsigned int flags);
 long do_syscall(long a0, long a1, long a2, long a3, long a4, long a5, unsigned long n);
 
 #endif
